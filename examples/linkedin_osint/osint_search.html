@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkedIn OSINT Intelligence · Powered by FlareSolverr</title>
+  <meta name="description" content="OSINT tool for gathering publicly available LinkedIn profile data using FlareSolverr bypass and search engine X-ray queries.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ── Design Tokens ───────────────────────────────────────────── */
+    :root {
+      --bg:          #080c14;
+      --bg-card:     rgba(13, 20, 35, 0.85);
+      --bg-raised:   rgba(22, 32, 52, 0.6);
+      --border:      rgba(255,255,255,0.07);
+      --border-hi:   rgba(56, 189, 248, 0.35);
+      --text:        #e8edf5;
+      --muted:       #7a8ba5;
+      --accent:      #38bdf8;
+      --accent2:     #818cf8;
+      --green:       #34d399;
+      --orange:      #fb923c;
+      --red:         #f87171;
+      --glow:        rgba(56, 189, 248, 0.15);
+      --font:        'Inter', system-ui, sans-serif;
+      --mono:        'JetBrains Mono', monospace;
+      --radius:      0.75rem;
+      --radius-sm:   0.45rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* ── Background grid ─────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+
+    /* ── Orb glows ───────────────────────────────────────────────── */
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(80px);
+      pointer-events: none; z-index: 0; opacity: 0.35;
+    }
+    .orb-1 { width: 600px; height: 600px; top: -200px; left: -150px;
+              background: radial-gradient(circle, rgba(56,189,248,0.3), transparent 70%); }
+    .orb-2 { width: 500px; height: 500px; bottom: -150px; right: -100px;
+              background: radial-gradient(circle, rgba(129,140,248,0.25), transparent 70%); }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .wrap {
+      position: relative; z-index: 1;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+      display: flex; flex-direction: column; gap: 2rem;
+    }
+
+    /* ── Header ──────────────────────────────────────────────────── */
+    .header { text-align: center; }
+
+    .badge-row {
+      display: flex; justify-content: center; align-items: center;
+      gap: 0.5rem; margin-bottom: 1.2rem; flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.75rem; border-radius: 9999px;
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em;
+      border: 1px solid; white-space: nowrap;
+    }
+    .badge-cyan  { background: rgba(56,189,248,0.1);  border-color: rgba(56,189,248,0.25);  color: var(--accent); }
+    .badge-green { background: rgba(52,211,153,0.1);  border-color: rgba(52,211,153,0.25);  color: var(--green); }
+    .badge-purple{ background: rgba(129,140,248,0.1); border-color: rgba(129,140,248,0.25); color: var(--accent2); }
+
+    .dot-pulse {
+      width: 7px; height: 7px; border-radius: 50%;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    .dot-pulse.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot-pulse.red   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    .dot-pulse.grey  { background: var(--muted); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800; letter-spacing: -0.03em;
+      background: linear-gradient(120deg, #ffffff 30%, #93c5fd 70%, #818cf8 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.6rem;
+    }
+
+    .sub {
+      color: var(--muted); font-size: 1rem;
+      max-width: 600px; margin: 0 auto;
+    }
+
+    /* ── Card ────────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    .card-title {
+      font-size: 0.78rem; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card-title::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(90deg, var(--border) 0%, transparent 100%);
+    }
+
+    /* ── Form ────────────────────────────────────────────────────── */
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem;
+    }
+    .full { grid-column: span 2; }
+
+    label {
+      display: block;
+      font-size: 0.78rem; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 0.45rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: rgba(8, 12, 22, 0.9);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--radius-sm);
+      padding: 0.8rem 1rem;
+      font-size: 0.97rem; color: var(--text);
+      font-family: var(--font);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]::placeholder { color: rgba(120,140,160,0.5); }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56,189,248,0.12);
+    }
+
+    .hint { font-size: 0.76rem; color: #4a6280; margin-top: 0.35rem; }
+
+    .tags {
+      display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.55rem;
+      min-height: 22px;
+    }
+    .tag {
+      background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.25);
+      color: #93c5fd; padding: 0.2rem 0.55rem; border-radius: 0.3rem;
+      font-size: 0.78rem; font-family: var(--mono);
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────────── */
+    .btn-row { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.8rem 1.4rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.93rem; font-weight: 600;
+      cursor: pointer; border: none; outline: none;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(14,165,233,0.3);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #38bdf8, #60a5fa);
+      box-shadow: 0 4px 20px rgba(56,189,248,0.4);
+      transform: translateY(-1px);
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.09); color: var(--text); }
+
+    .btn-sm {
+      padding: 0.4rem 0.8rem; font-size: 0.8rem;
+    }
+
+    /* ── Status banner ───────────────────────────────────────────── */
+    #statusBar {
+      display: flex; align-items: center; gap: 0.65rem;
+      padding: 0.7rem 1.1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.83rem; font-weight: 500;
+      border: 1px solid;
+      transition: all 0.3s ease;
+    }
+    #statusBar.online  { background: rgba(52,211,153,0.08); border-color: rgba(52,211,153,0.25); color: #6ee7b7; }
+    #statusBar.offline { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.25); color: #fca5a5; }
+    #statusBar.loading { background: rgba(56,189,248,0.08);  border-color: rgba(56,189,248,0.25);  color: #93c5fd; }
+
+    /* ── Progress ────────────────────────────────────────────────── */
+    #progressSection { display: none; }
+
+    .progress-steps {
+      display: flex; flex-direction: column; gap: 0.6rem;
+    }
+
+    .step {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      transition: all 0.3s ease;
+    }
+    .step.active  { border-color: rgba(56,189,248,0.4); background: rgba(56,189,248,0.05); }
+    .step.done    { border-color: rgba(52,211,153,0.3); background: rgba(52,211,153,0.05); }
+    .step.error   { border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.05); }
+    .step .icon   { font-size: 1rem; width: 22px; text-align: center; }
+    .step .label  { flex: 1; color: var(--muted); }
+    .step.active .label { color: var(--accent); }
+    .step.done  .label  { color: var(--green); }
+    .step.error .label  { color: var(--red); }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(56,189,248,0.3);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Results ─────────────────────────────────────────────────── */
+    #resultsSection { display: none; }
+
+    /* Profile hero */
+    .profile-hero {
+      display: flex; gap: 1.5rem; align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .avatar-ring {
+      width: 80px; height: 80px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, rgba(56,189,248,0.5), rgba(129,140,248,0.5));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem; font-weight: 800; color: #fff;
+      border: 2px solid rgba(56,189,248,0.4);
+      box-shadow: 0 0 0 4px rgba(56,189,248,0.08);
+      overflow: hidden; position: relative;
+    }
+    .avatar-ring img {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+    }
+
+    .profile-meta { flex: 1; min-width: 200px; }
+    .profile-name {
+      font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em;
+      margin-bottom: 0.3rem;
+    }
+    .profile-headline {
+      color: #93c5fd; font-size: 0.95rem; margin-bottom: 0.5rem; line-height: 1.4;
+    }
+    .meta-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.25rem 0.65rem; border-radius: 9999px;
+      font-size: 0.79rem; font-weight: 500;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Section blocks */
+    .info-section { margin-top: 1.25rem; }
+    .info-label {
+      font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 0.6rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .info-label span { color: var(--accent); }
+
+    .about-text {
+      font-size: 0.91rem; color: #b0c4d8; line-height: 1.7;
+    }
+
+    /* Experience / Education timeline */
+    .timeline { display: flex; flex-direction: column; gap: 0.75rem; }
+    .tl-item {
+      display: flex; gap: 1rem;
+      padding: 0.9rem 1rem;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.2s;
+    }
+    .tl-item:hover { border-color: rgba(56,189,248,0.2); }
+    .tl-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent); flex-shrink: 0; margin-top: 5px;
+      box-shadow: 0 0 6px var(--accent);
+    }
+    .tl-body { flex: 1; }
+    .tl-title { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+    .tl-sub   { font-size: 0.82rem; color: var(--muted); margin-top: 0.15rem; }
+    .tl-dates { font-size: 0.76rem; color: #4a7a9b; margin-top: 0.25rem; font-family: var(--mono); }
+    .tl-desc  { font-size: 0.83rem; color: #8a9cb5; margin-top: 0.4rem; line-height: 1.5; }
+
+    /* Skills */
+    .skills-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .skill-tag {
+      background: rgba(129,140,248,0.1); border: 1px solid rgba(129,140,248,0.25);
+      color: #c4b5fd; padding: 0.3rem 0.75rem; border-radius: 9999px;
+      font-size: 0.8rem; font-weight: 500;
+    }
+
+    /* Candidates */
+    .candidate-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .cand-item {
+      display: flex; gap: 0.75rem; align-items: flex-start;
+      padding: 0.85rem 1rem;
+      background: var(--bg-raised); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .cand-item:hover { border-color: rgba(56,189,248,0.3); background: rgba(56,189,248,0.04); }
+    .cand-rank {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3);
+      color: var(--accent); font-size: 0.75rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .cand-body { flex: 1; min-width: 0; }
+    .cand-title { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+    .cand-url { font-size: 0.76rem; color: var(--accent); font-family: var(--mono);
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cand-snippet { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; line-height: 1.4; }
+    .score-bar {
+      display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem;
+    }
+    .score-track {
+      flex: 1; height: 3px; background: rgba(255,255,255,0.06); border-radius: 9999px;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 9999px; transition: width 0.6s ease;
+    }
+
+    /* Query links */
+    .query-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .q-link {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.4rem 0.85rem; border-radius: var(--radius-sm);
+      font-size: 0.81rem; font-weight: 500;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      color: var(--muted); text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .q-link:hover { background: rgba(56,189,248,0.08); border-color: rgba(56,189,248,0.3); color: var(--accent); }
+
+    /* Error / message box */
+    .msg-box {
+      padding: 1rem 1.25rem; border-radius: var(--radius-sm);
+      font-size: 0.88rem; line-height: 1.55;
+      border: 1px solid;
+    }
+    .msg-box.warning { background: rgba(251,146,60,0.07); border-color: rgba(251,146,60,0.3); color: #fdba74; }
+    .msg-box.error   { background: rgba(248,113,113,0.07); border-color: rgba(248,113,113,0.3); color: #fca5a5; }
+    .msg-box.info    { background: rgba(56,189,248,0.07);  border-color: rgba(56,189,248,0.25);  color: #93c5fd; }
+
+    /* Divider */
+    .divider { height: 1px; background: var(--border); margin: 1.25rem 0; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 1.75rem; right: 1.75rem; z-index: 999;
+      background: #1e293b; border: 1px solid var(--border-hi);
+      color: var(--green); padding: 0.65rem 1.1rem;
+      border-radius: var(--radius-sm); font-size: 0.84rem; font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      opacity: 0; transform: translateY(8px);
+      transition: all 0.2s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .full { grid-column: span 1; }
+      .btn-row { flex-direction: column; }
+      .profile-hero { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="wrap">
+
+    <!-- ── Header ── -->
+    <header class="header">
+      <div class="badge-row">
+        <span class="badge badge-cyan">
+          <span class="dot-pulse grey" id="fsDot"></span>
+          FlareSolverr
+          <span id="fsBadgeText">Checking…</span>
+        </span>
+        <span class="badge badge-purple">⚡ bypass-agent</span>
+        <span class="badge badge-green">🔎 Public OSINT</span>
+      </div>
+      <h1>LinkedIn Intelligence Suite</h1>
+      <p class="sub">Enter a name and contextual keywords — the tool X-rays search engines, resolves anti-bot challenges via FlareSolverr, and surfaces the full public profile.</p>
+    </header>
+
+    <!-- ── Server status bar ── -->
+    <div id="statusBar" class="loading">
+      <div class="spinner"></div>
+      <span id="statusText">Connecting to local bridge server…</span>
+    </div>
+
+    <!-- ── Input Card ── -->
+    <div class="card">
+      <div class="card-title">🎯 Search Parameters</div>
+      <form id="osintForm" onsubmit="return false;">
+        <div class="form-grid">
+          <div>
+            <label for="firstName">First Name</label>
+            <input type="text" id="firstName" placeholder="e.g. Anubhav" autocomplete="off" required>
+          </div>
+          <div>
+            <label for="lastName">Last Name</label>
+            <input type="text" id="lastName" placeholder="e.g. Pandey" autocomplete="off" required>
+          </div>
+          <div class="full">
+            <label for="keywords">Contextual Keywords <span style="text-transform:none;font-weight:400;color:#4a6280;">(comma-separated)</span></label>
+            <input type="text" id="keywords"
+              placeholder="e.g. offensive security, bharati vidyapeeth, CEH, penetration testing"
+              autocomplete="off">
+            <div class="hint">Company, college, role, city, certification — the more specific, the more accurate the person-match.</div>
+            <div class="tags" id="tagPreview"></div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="searchBtn" type="button" onclick="startSearch()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            Search LinkedIn
+          </button>
+          <button class="btn btn-ghost" type="button" onclick="resetAll()">Reset</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ── Progress ── -->
+    <div id="progressSection">
+      <div class="card">
+        <div class="card-title">⚙️ Pipeline Status</div>
+        <div class="progress-steps" id="progressSteps">
+          <div class="step" id="step-google">
+            <span class="icon">🔍</span>
+            <span class="label">Google X-ray via FlareSolverr</span>
+          </div>
+          <div class="step" id="step-bing">
+            <span class="icon">🌐</span>
+            <span class="label">Bing X-ray via FlareSolverr</span>
+          </div>
+          <div class="step" id="step-rank">
+            <span class="icon">📊</span>
+            <span class="label">Ranking &amp; scoring candidates</span>
+          </div>
+          <div class="step" id="step-profile">
+            <span class="icon">👤</span>
+            <span class="label">Fetching LinkedIn profile page</span>
+          </div>
+          <div class="step" id="step-parse">
+            <span class="icon">🧠</span>
+            <span class="label">Parsing &amp; extracting structured data</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Results ── -->
+    <div id="resultsSection">
+
+      <!-- Profile Card -->
+      <div class="card" id="profileCard" style="display:none;">
+        <div class="card-title">👤 Identified Profile</div>
+
+        <div class="profile-hero">
+          <div class="avatar-ring" id="avatarRing">?</div>
+          <div class="profile-meta">
+            <div class="profile-name" id="pName">—</div>
+            <div class="profile-headline" id="pHeadline"></div>
+            <div class="meta-chips" id="pChips"></div>
+          </div>
+        </div>
+
+        <!-- About -->
+        <div class="info-section" id="aboutSection" style="display:none;">
+          <div class="divider"></div>
+          <div class="info-label"><span>📝</span> About</div>
+          <p class="about-text" id="pAbout"></p>
+        </div>
+
+        <!-- Experience -->
+        <div class="info-section" id="expSection" style="display:none;">
+          <div class="divider"></div>
+          <div class="info-label"><span>💼</span> Experience</div>
+          <div class="timeline" id="pExp"></div>
+        </div>
+
+        <!-- Education -->
+        <div class="info-section" id="eduSection" style="display:none;">
+          <div class="divider"></div>
+          <div class="info-label"><span>🎓</span> Education</div>
+          <div class="timeline" id="pEdu"></div>
+        </div>
+
+        <!-- Skills -->
+        <div class="info-section" id="skillsSection" style="display:none;">
+          <div class="divider"></div>
+          <div class="info-label"><span>⚡</span> Skills &amp; Expertise</div>
+          <div class="skills-grid" id="pSkills"></div>
+        </div>
+
+        <!-- Certifications -->
+        <div class="info-section" id="certsSection" style="display:none;">
+          <div class="divider"></div>
+          <div class="info-label"><span>🏅</span> Certifications</div>
+          <div class="skills-grid" id="pCerts"></div>
+        </div>
+
+        <!-- Profile Link -->
+        <div class="divider" style="margin-top:1.5rem;"></div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+          <a id="profileLink" href="#" target="_blank" class="btn btn-primary btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Open LinkedIn Profile
+          </a>
+          <button class="btn btn-ghost btn-sm" onclick="exportJSON()">⬇ Export JSON</button>
+        </div>
+      </div>
+
+      <!-- Message box (partial / error) -->
+      <div id="msgBox" style="display:none;"></div>
+
+      <!-- Candidates Card -->
+      <div class="card" id="candidatesCard" style="display:none;">
+        <div class="card-title">📋 All Candidates Found <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#4a6280;margin-left:0.25rem;" id="candCount"></span></div>
+        <div class="candidate-list" id="candidateList"></div>
+      </div>
+
+      <!-- Search Queries Card -->
+      <div class="card" id="queriesCard" style="display:none;">
+        <div class="card-title">🔗 X-Ray Search Queries</div>
+        <div class="query-links" id="queryLinks"></div>
+      </div>
+
+    </div>
+
+  </div><!-- /wrap -->
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /* ── Config ──────────────────────────────────────────────────── */
+    const SERVER = 'http://127.0.0.1:5050';
+    let _lastResult = null;
+
+    /* ── Keyword tag preview ─────────────────────────────────────── */
+    document.getElementById('keywords').addEventListener('input', function() {
+      const tags = this.value.split(',').map(s => s.trim()).filter(Boolean);
+      document.getElementById('tagPreview').innerHTML =
+        tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    });
+
+    /* ── Status check ────────────────────────────────────────────── */
+    async function checkStatus() {
+      const bar = document.getElementById('statusBar');
+      const txt = document.getElementById('statusText');
+      const dot = document.getElementById('fsDot');
+      const btext = document.getElementById('fsBadgeText');
+
+      try {
+        const r = await fetch(SERVER + '/api/status', { signal: AbortSignal.timeout(4000) });
+        const d = await r.json();
+        if (d.flaresolverr) {
+          bar.className = 'online';
+          bar.innerHTML = '<span style="font-size:1rem;">✓</span> Bridge server online · FlareSolverr reachable';
+          dot.className = 'dot-pulse green';
+          btext.textContent = 'Online';
+        } else {
+          bar.className = 'offline';
+          bar.innerHTML = '⚠ Bridge online · FlareSolverr container NOT running — start it first';
+          dot.className = 'dot-pulse red';
+          btext.textContent = 'Offline';
+        }
+      } catch (e) {
+        bar.className = 'offline';
+        bar.innerHTML = `✗ Bridge server not running — run: <code style="font-family:var(--mono);background:rgba(0,0,0,0.3);padding:0.1rem 0.4rem;border-radius:0.25rem;">python linkedin_osint_server.py</code>`;
+        dot.className = 'dot-pulse red';
+        btext.textContent = 'Offline';
+      }
+    }
+
+    checkStatus();
+    setInterval(checkStatus, 15000);
+
+    /* ── Step helpers ────────────────────────────────────────────── */
+    const STEPS = ['google','bing','rank','profile','parse'];
+
+    function stepActive(id) {
+      const el = document.getElementById('step-' + id);
+      el.className = 'step active';
+      el.querySelector('.icon').insertAdjacentHTML('afterend', '');
+      // Add spinner
+      let sp = el.querySelector('.spinner');
+      if (!sp) {
+        sp = document.createElement('div');
+        sp.className = 'spinner';
+        el.appendChild(sp);
+      }
+    }
+    function stepDone(id, label) {
+      const el = document.getElementById('step-' + id);
+      el.className = 'step done';
+      const sp = el.querySelector('.spinner');
+      if (sp) sp.remove();
+      if (label) el.querySelector('.label').textContent = label;
+    }
+    function stepError(id, label) {
+      const el = document.getElementById('step-' + id);
+      el.className = 'step error';
+      const sp = el.querySelector('.spinner');
+      if (sp) sp.remove();
+      if (label) el.querySelector('.label').textContent = label;
+    }
+    function resetSteps() {
+      STEPS.forEach(id => {
+        const el = document.getElementById('step-' + id);
+        el.className = 'step';
+        const sp = el.querySelector('.spinner');
+        if (sp) sp.remove();
+        // Reset labels
+        const labels = {
+          google: 'Google X-ray via FlareSolverr',
+          bing: 'Bing X-ray via FlareSolverr',
+          rank: 'Ranking & scoring candidates',
+          profile: 'Fetching LinkedIn profile page',
+          parse: 'Parsing & extracting structured data',
+        };
+        el.querySelector('.label').textContent = labels[id];
+      });
+    }
+
+    /* ── Main search ─────────────────────────────────────────────── */
+    async function startSearch() {
+      const first = document.getElementById('firstName').value.trim();
+      const last  = document.getElementById('lastName').value.trim();
+      const kwRaw = document.getElementById('keywords').value.trim();
+      if (!first || !last) { toast('Enter first and last name'); return; }
+
+      const keywords = kwRaw ? kwRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+      // Lock UI
+      document.getElementById('searchBtn').disabled = true;
+      document.getElementById('progressSection').style.display = 'block';
+      document.getElementById('resultsSection').style.display = 'none';
+      resetSteps();
+
+      // Animate steps (server does real work, we animate for UX)
+      stepActive('google');
+      const t0 = performance.now();
+
+      let result;
+      try {
+        const resp = await fetch(SERVER + '/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ first, last, keywords }),
+          signal: AbortSignal.timeout(180000), // 3 min max
+        });
+        result = await resp.json();
+      } catch (err) {
+        result = { status: 'error', message: 'Could not connect to bridge server. Run: python linkedin_osint_server.py\n\n' + err.message };
+      }
+
+      // Animate steps based on result data
+      const cands = result.candidates || [];
+      const snippets = result.raw_snippets || [];
+
+      stepDone('google', `Google X-ray → ${snippets.filter(s=>s.source==='google').length} LinkedIn URLs found`);
+      stepDone('bing',   `Bing X-ray → ${snippets.filter(s=>s.source==='bing').length} LinkedIn URLs found`);
+
+      if (cands.length > 0) {
+        stepDone('rank', `Ranked ${cands.length} candidate profile${cands.length > 1 ? 's' : ''}`);
+      } else {
+        stepError('rank', 'No candidates found in search results');
+      }
+
+      if (result.profile) {
+        stepDone('profile', 'LinkedIn profile page fetched');
+        stepDone('parse',   'Profile parsed — ' + Object.keys(result.profile).filter(k=>!['profile_url','_score'].includes(k)).length + ' fields extracted');
+      } else if (result.status === 'partial') {
+        stepDone('profile', 'Profile page returned login wall (showing snippets)');
+        stepError('parse',  'Full parse unavailable — public data only');
+      } else if (result.status === 'no_candidates') {
+        stepError('profile', 'No profile URLs found — cannot fetch');
+        stepError('parse',   'Skipped');
+      } else if (result.status === 'error') {
+        stepError('profile', 'Error fetching profile');
+        stepError('parse',   'Skipped');
+      }
+
+      _lastResult = result;
+      renderResults(result, first, last);
+      document.getElementById('resultsSection').style.display = 'block';
+      document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('searchBtn').disabled = false;
+    }
+
+    /* ── Render ──────────────────────────────────────────────────── */
+    function renderResults(r, first, last) {
+      // ── Profile card ──
+      const profile = r.profile;
+      if (profile) {
+        // Avatar
+        const ring = document.getElementById('avatarRing');
+        if (profile.image_url) {
+          ring.innerHTML = `<img src="${esc(profile.image_url)}" alt="avatar" onerror="this.parentElement.innerHTML='${(first[0]||'?').toUpperCase()}'">`;
+        } else {
+          ring.textContent = ((first[0]||'') + (last[0]||'')).toUpperCase() || '?';
+        }
+
+        document.getElementById('pName').textContent = profile.name || `${first} ${last}`;
+        document.getElementById('pHeadline').textContent = profile.headline || '';
+
+        // Chips
+        const chips = document.getElementById('pChips');
+        chips.innerHTML = '';
+        if (profile.location)    chips.innerHTML += `<span class="chip">📍 ${esc(profile.location)}</span>`;
+        if (profile.connections) chips.innerHTML += `<span class="chip">🔗 ${esc(profile.connections)} connections</span>`;
+        if (profile.current_company && profile.current_company.length)
+          chips.innerHTML += `<span class="chip">🏢 ${esc(profile.current_company.join(', '))}</span>`;
+
+        // About
+        if (profile.about) {
+          document.getElementById('pAbout').textContent = profile.about;
+          show('aboutSection');
+        }
+
+        // Experience
+        if (profile.experience && profile.experience.length) {
+          document.getElementById('pExp').innerHTML = profile.experience.map(e => `
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-body">
+                <div class="tl-title">${esc(e.title || '—')}</div>
+                ${e.company ? `<div class="tl-sub">${esc(e.company)}</div>` : ''}
+                ${e.dates   ? `<div class="tl-dates">${esc(e.dates)}</div>` : ''}
+                ${e.description ? `<div class="tl-desc">${esc(e.description)}</div>` : ''}
+              </div>
+            </div>
+          `).join('');
+          show('expSection');
+        }
+
+        // Education
+        if (profile.education && profile.education.length) {
+          document.getElementById('pEdu').innerHTML = profile.education.map(e => `
+            <div class="tl-item">
+              <div class="tl-dot" style="background:var(--accent2);box-shadow:0 0 6px var(--accent2);"></div>
+              <div class="tl-body">
+                <div class="tl-title">${esc(e.school || e)}</div>
+                ${e.degree ? `<div class="tl-sub">${esc(e.degree)}</div>` : ''}
+                ${e.dates  ? `<div class="tl-dates">${esc(e.dates)}</div>` : ''}
+              </div>
+            </div>
+          `).join('');
+          show('eduSection');
+        }
+
+        // Skills
+        if (profile.skills && profile.skills.length) {
+          document.getElementById('pSkills').innerHTML =
+            profile.skills.map(s => `<span class="skill-tag">${esc(s)}</span>`).join('');
+          show('skillsSection');
+        }
+
+        // Certifications
+        if (profile.certifications && profile.certifications.length) {
+          document.getElementById('pCerts').innerHTML =
+            profile.certifications.map(c => `<span class="skill-tag" style="background:rgba(251,146,60,0.08);border-color:rgba(251,146,60,0.25);color:#fdba74;">${esc(c)}</span>`).join('');
+          show('certsSection');
+        }
+
+        // Profile link
+        document.getElementById('profileLink').href = profile.profile_url || '#';
+        show('profileCard');
+      }
+
+      // ── Message box ──
+      const msgDiv = document.getElementById('msgBox');
+      if (r.message) {
+        const cls = r.status === 'error' ? 'error' : r.status === 'partial' ? 'warning' : 'info';
+        msgDiv.innerHTML = `<div class="msg-box ${cls}">${esc(r.message)}</div>`;
+        show('msgBox');
+      }
+
+      // ── Candidates ──
+      if (r.candidates && r.candidates.length) {
+        document.getElementById('candCount').textContent = `(${r.candidates.length} found)`;
+        const maxScore = Math.max(...r.candidates.map(c => c.score), 1);
+        document.getElementById('candidateList').innerHTML = r.candidates.map((c, i) => `
+          <div class="cand-item" onclick="window.open('${esc(c.url)}','_blank')">
+            <div class="cand-rank">${i + 1}</div>
+            <div class="cand-body">
+              <div class="cand-title">${esc(c.title || 'Unknown')}</div>
+              <div class="cand-url">${esc(c.url)}</div>
+              ${c.snippet ? `<div class="cand-snippet">${esc(c.snippet)}</div>` : ''}
+              <div class="score-bar">
+                <div class="score-track"><div class="score-fill" style="width:${Math.round((c.score/maxScore)*100)}%"></div></div>
+                <span style="font-size:0.73rem;color:var(--muted);font-family:var(--mono);">match ${c.score}</span>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        show('candidatesCard');
+      }
+
+      // ── Query links ──
+      if (r.queries) {
+        document.getElementById('queryLinks').innerHTML = `
+          <a class="q-link" href="${esc(r.queries.google)}" target="_blank">🔍 Google X-Ray</a>
+          <a class="q-link" href="${esc(r.queries.bing)}" target="_blank">🌐 Bing X-Ray</a>
+          <a class="q-link" href="https://duckduckgo.com/?q=${encodeURIComponent('site:linkedin.com/in/ "' + document.getElementById('firstName').value.trim() + ' ' + document.getElementById('lastName').value.trim() + '"')}" target="_blank">🦆 DuckDuckGo</a>
+        `;
+        show('queriesCard');
+      }
+    }
+
+    /* ── Utils ───────────────────────────────────────────────────── */
+    function show(id) { document.getElementById(id).style.display = ''; }
+    function hide(id) { document.getElementById(id).style.display = 'none'; }
+
+    function esc(s) {
+      if (s == null) return '';
+      return String(s)
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;')
+        .replace(/'/g,'&#39;');
+    }
+
+    function resetAll() {
+      document.getElementById('osintForm').reset();
+      document.getElementById('tagPreview').innerHTML = '';
+      document.getElementById('progressSection').style.display = 'none';
+      document.getElementById('resultsSection').style.display = 'none';
+      hide('profileCard'); hide('msgBox'); hide('candidatesCard'); hide('queriesCard');
+      hide('aboutSection'); hide('expSection'); hide('eduSection');
+      hide('skillsSection'); hide('certsSection');
+      _lastResult = null;
+    }
+
+    function exportJSON() {
+      if (!_lastResult) return;
+      const blob = new Blob([JSON.stringify(_lastResult, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const name = (document.getElementById('firstName').value + '_' + document.getElementById('lastName').value).replace(/\s+/g,'_');
+      a.download = `osint_${name}.json`;
+      a.click();
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2500);
+    }
+  </script>
+</body>
+</html>
